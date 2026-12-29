@@ -1,4 +1,5 @@
 import Theme from '../utils/Theme';
+import { ListDataSource } from '../utils/ListDataSource';
 import { Plan } from '../model/Plan';
 import { DatabaseManager } from '../db/DatabaseManager';
 import { PlanCard } from './PlanCard';
@@ -10,7 +11,7 @@ import { router } from '@kit.ArkUI';
 
 @Component
 export struct HomeView {
-  @State plans: Plan[] = [];
+  private plans: ListDataSource<Plan> = new ListDataSource<Plan>();
   @StorageLink('currentUser') currentUser: User = { username: '' };
 
   // 添加计划
@@ -30,7 +31,7 @@ export struct HomeView {
   async loadPlans() {
     if (this.currentUser && this.currentUser.id) {
       const db = DatabaseManager.getInstance();
-      this.plans = await db.getPlans(this.currentUser.id);
+      this.plans.reload(await db.getPlans(this.currentUser.id));
     }
   }
 
@@ -60,7 +61,7 @@ export struct HomeView {
           .padding({ left: Theme.SpacingMedium })
 
         List({ space: Theme.SpacingMedium }) {
-          ForEach(this.plans, (item: Plan) => {
+          LazyForEach(this.plans, (item: Plan) => {
             ListItem() {
               PlanCard({ plan: item })
             }.onClick(()=>{
@@ -69,7 +70,7 @@ export struct HomeView {
                 params: { id: item.id }
               })
             })
-          })
+          }, (item: Plan) => JSON.stringify(item))
         }
         .width('100%')
         .height('100%')

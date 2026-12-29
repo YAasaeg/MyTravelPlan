@@ -1,4 +1,5 @@
 import Theme from '../utils/Theme';
+import { ListDataSource } from '../utils/ListDataSource';
 import { ChatMessage } from '../model/ChatMessage';
 import { DatabaseManager } from '../db/DatabaseManager';
 import { MessageBubble } from './MessageBubble';
@@ -7,7 +8,7 @@ import { User } from '../model/User';
 
 @Component
 export struct ChatView {
-  @State messages: ChatMessage[] = [];
+  private messages: ListDataSource<ChatMessage> = new ListDataSource<ChatMessage>();
   @State inputText: string = '';
   @StorageLink('currentUser') currentUser: User = { username: '' };
   scroller: Scroller = new Scroller();
@@ -19,7 +20,7 @@ export struct ChatView {
   async loadHistory() {
     if (this.currentUser && this.currentUser.id) {
       const db = DatabaseManager.getInstance();
-      this.messages = await db.getChatHistory(this.currentUser.id);
+      this.messages.reload(await db.getChatHistory(this.currentUser.id));
       this.scrollToBottom();
     }
   }
@@ -41,7 +42,7 @@ export struct ChatView {
     };
 
     // 更新对话
-    this.messages = [...this.messages, userMsg];
+    this.messages.append(userMsg);
     const db = DatabaseManager.getInstance();
     await db.addChatMessage(userMsg);
 
@@ -61,7 +62,7 @@ export struct ChatView {
       };
 
       // 更新回答
-      this.messages = [...this.messages, aiMsg];
+      this.messages.append(aiMsg);
       await db.addChatMessage(aiMsg);
       this.scrollToBottom();
     } catch (err) {
@@ -84,10 +85,13 @@ export struct ChatView {
 
       // 聊天区域
       List({ scroller: this.scroller, space: Theme.SpacingSmall }) {
-        ForEach(this.messages, (msg: ChatMessage) => {
+        LazyForEach(this.messages, (msg: ChatMessage) => {
           ListItem() {
             MessageBubble({ message: msg })
           }
+        }, (msg: ChatMessage, index: number) => {
+          // 本次会话追加的消息尚无数据库 ID，追加时已有消息的位置不变。
+          return msg.id === undefined ? `local-${index}` : `history-${msg.id}`;
         })
       }
       .layoutWeight(1)
